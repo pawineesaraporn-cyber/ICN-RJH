@@ -1,0 +1,193 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Hospital staff account and RBAC role assignment",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 150 },
+        "role": { "type": "string", "enum": ["public", "icwn", "icn"] },
+        "department": { "type": "string", "maxLength": 50 },
+        "staffPosition": {
+          "type": "string",
+          "enum": ["พยาบาลวิชาชีพ", "ผู้ช่วยพยาบาล", "พนักงานช่วยเหลือผู้ป่วย", "พยาบาล ICN", "บุคคลทั่วไป"]
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "role", "department", "staffPosition", "createdAt", "updatedAt"]
+    },
+    "KpiRecord": {
+      "title": "KpiRecord",
+      "description": "Monthly infection control KPI record per hospital department",
+      "type": "object",
+      "properties": {
+        "year": { "type": "number" },
+        "month": { "type": "number" },
+        "department": {
+          "type": "string",
+          "enum": ["ER", "OPD 1", "OPD 2", "OPD 4", "ICU", "Cath Lab", "OR/ANS", "LR", "NS", "IPD 6B"]
+        },
+        "indicator": {
+          "type": "string",
+          "enum": ["VAP", "CLABSI", "Phlebitis", "SSI", "แผลกดทับระดับ 2 ขึ้นไป", "CAUTL", "เชื้อดื้อยา"]
+        },
+        "priorityOrder": { "type": "number" },
+        "infectedCount": { "type": "number" },
+        "denominatorCount": { "type": "number" },
+        "denominatorUnit": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "rateValue": { "type": "number" },
+        "rateUnit": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "targetMax": { "type": "number" },
+        "note": { "type": "string", "maxLength": 500 },
+        "visibility": { "type": "string", "enum": ["dashboard"] },
+        "createdBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdByName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "year", "month", "department", "indicator", "priorityOrder",
+        "infectedCount", "denominatorCount", "denominatorUnit",
+        "rateValue", "rateUnit", "targetMax", "note", "visibility",
+        "createdBy", "createdByName", "createdAt", "updatedAt"
+      ]
+    },
+    "InfectionCase": {
+      "title": "InfectionCase",
+      "description": "Anonymized infection surveillance report requiring pathogen, discovery date, treatment date, and ICN IPC verification",
+      "type": "object",
+      "properties": {
+        "department": {
+          "type": "string",
+          "enum": ["ER", "OPD 1", "OPD 2", "OPD 4", "ICU", "Cath Lab", "OR/ANS", "LR", "NS", "IPD 6B"]
+        },
+        "indicator": {
+          "type": "string",
+          "enum": ["VAP", "CLABSI", "Phlebitis", "SSI", "แผลกดทับระดับ 2 ขึ้นไป", "CAUTL", "เชื้อดื้อยา"]
+        },
+        "patientCode": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "pathogen": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "detectedDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "treatmentDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "year": { "type": "number" },
+        "month": { "type": "number" },
+        "clinicalNote": { "type": "string", "maxLength": 600 },
+        "ipcStatus": { "type": "string", "enum": ["pending", "confirmed", "ruled_out"] },
+        "ipcCriteriaNote": { "type": "string", "maxLength": 500 },
+        "verifiedBy": { "type": "string", "maxLength": 128 },
+        "verifiedByName": { "type": "string", "maxLength": 100 },
+        "verifiedAt": { "type": "string", "maxLength": 40 },
+        "visibility": { "type": "string", "enum": ["dashboard"] },
+        "createdBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdByName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "department", "indicator", "patientCode", "pathogen",
+        "detectedDate", "treatmentDate", "year", "month", "clinicalNote",
+        "ipcStatus", "ipcCriteriaNote", "verifiedBy", "verifiedByName", "verifiedAt",
+        "visibility", "createdBy", "createdByName", "createdAt", "updatedAt"
+      ]
+    },
+    "HandHygieneAssessment": {
+      "title": "HandHygieneAssessment",
+      "description": "Monthly staff hand hygiene observation covering 5 Moments and 7 Steps by department and staff role",
+      "type": "object",
+      "properties": {
+        "department": {
+          "type": "string",
+          "enum": ["ER", "OPD 1", "OPD 2", "OPD 4", "ICU", "Cath Lab", "OR/ANS", "LR", "NS", "IPD 6B"]
+        },
+        "year": { "type": "number" },
+        "month": { "type": "number" },
+        "staffRole": {
+          "type": "string",
+          "enum": ["พยาบาลวิชาชีพ", "ผู้ช่วยพยาบาล", "พนักงานช่วยเหลือผู้ป่วย"]
+        },
+        "staffName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "momentsObserved": { "type": "number" },
+        "momentsPassed": { "type": "number" },
+        "moment1": { "type": "boolean" },
+        "moment2": { "type": "boolean" },
+        "moment3": { "type": "boolean" },
+        "moment4": { "type": "boolean" },
+        "moment5": { "type": "boolean" },
+        "stepsPassedCount": { "type": "number" },
+        "step1": { "type": "boolean" },
+        "step2": { "type": "boolean" },
+        "step3": { "type": "boolean" },
+        "step4": { "type": "boolean" },
+        "step5": { "type": "boolean" },
+        "step6": { "type": "boolean" },
+        "step7": { "type": "boolean" },
+        "compliancePercent": { "type": "number" },
+        "note": { "type": "string", "maxLength": 400 },
+        "visibility": { "type": "string", "enum": ["dashboard"] },
+        "createdBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdByName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "department", "year", "month", "staffRole", "staffName",
+        "momentsObserved", "momentsPassed", "moment1", "moment2", "moment3", "moment4", "moment5",
+        "stepsPassedCount", "step1", "step2", "step3", "step4", "step5", "step6", "step7",
+        "compliancePercent", "note", "visibility",
+        "createdBy", "createdByName", "createdAt", "updatedAt"
+      ]
+    },
+    "TrainingVideo": {
+      "title": "TrainingVideo",
+      "description": "Uploaded IPC and Hand Hygiene training or demonstration video stored for library playback",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "description": { "type": "string", "maxLength": 500 },
+        "category": {
+          "type": "string",
+          "enum": ["5 Moment การล้างมือ", "การล้างมือ 7 ขั้นตอน", "ป้องกันการแพร่กระจายเชื้อ", "แนวทางปฏิบัติ ICWN/ICN"]
+        },
+        "department": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "videoUrl": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "fileSizeBytes": { "type": "number" },
+        "mimeType": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "visibility": { "type": "string", "enum": ["dashboard"] },
+        "createdBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdByName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title", "description", "category", "department",
+        "videoUrl", "fileName", "fileSizeBytes", "mimeType",
+        "visibility", "createdBy", "createdByName", "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and RBAC role document"
+    },
+    "/kpiRecords/{recordId}": {
+      "schema": { "$ref": "#/entities/KpiRecord" },
+      "description": "Monthly KPI indicators per department"
+    },
+    "/infectionCases/{caseId}": {
+      "schema": { "$ref": "#/entities/InfectionCase" },
+      "description": "Infection surveillance cases with mandatory pathogen/dates and ICN IPC verification"
+    },
+    "/handHygieneAssessments/{assessmentId}": {
+      "schema": { "$ref": "#/entities/HandHygieneAssessment" },
+      "description": "Monthly hand hygiene assessments (5 Moments & 7 Steps) per department and staff role"
+    },
+    "/trainingVideos/{videoId}": {
+      "schema": { "$ref": "#/entities/TrainingVideo" },
+      "description": "Uploaded IPC video library entries"
+    }
+  }
+}

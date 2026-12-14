@@ -1,0 +1,6 @@
+{
+  "name": "Rajthanee Nong Khae ICWN & ICN Surveillance",
+  "description": "ระบบเฝ้าระวังและป้องกันการติดเชื้อในโรงพยาบาล (ICWN/ICN) โรงพยาบาลราชธานีหนองแค รายงานตัวชี้วัด KPI รายเดือน การติดเชื้อและการยืนยันตามหลัก IPC การประเมินการล้างมือ 5 Moment และ 7 ขั้นตอน พร้อมคลังวิดีโอให้ความรู้",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

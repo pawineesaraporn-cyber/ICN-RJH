@@ -1,0 +1,327 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Pillar 4 Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Pillar 3: Global Primitives ---
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function isBootstrappedICN() {
+      return isVerifiedUser()
+        && request.auth.token.email == 'Pawinee.saraporn@gmail.com';
+    }
+    function hasUserDoc() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+    function userRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+    function isICN() {
+      return isBootstrappedICN() || (isVerifiedUser() && hasUserDoc() && userRole() == 'icn');
+    }
+    function isICWNorICN() {
+      return isICN() || (isVerifiedUser() && hasUserDoc() && userRole() == 'icwn');
+    }
+
+    function isValidDepartment(dept) {
+      return dept in ['ER', 'OPD 1', 'OPD 2', 'OPD 4', 'ICU', 'Cath Lab', 'OR/ANS', 'LR', 'NS', 'IPD 6B'];
+    }
+    function isValidIndicator(ind) {
+      return ind in ['VAP', 'CLABSI', 'Phlebitis', 'SSI', 'แผลกดทับระดับ 2 ขึ้นไป', 'CAUTL', 'เชื้อดื้อยา'];
+    }
+
+    // --- Pillar 2: Validation Blueprints ---
+    function isValidUser(data) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'email', 'role', 'department', 'staffPosition', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'role', 'department', 'staffPosition', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 150
+        && data.role in ['public', 'icwn', 'icn']
+        && data.department is string && data.department.size() >= 1 && data.department.size() <= 50
+        && data.staffPosition in ['พยาบาลวิชาชีพ', 'ผู้ช่วยพยาบาล', 'พนักงานช่วยเหลือผู้ป่วย', 'พยาบาล ICN', 'บุคคลทั่วไป']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidKpiRecord(data) {
+      return data.keys().hasAll([
+          'year', 'month', 'department', 'indicator', 'priorityOrder',
+          'infectedCount', 'denominatorCount', 'denominatorUnit',
+          'rateValue', 'rateUnit', 'targetMax', 'note', 'visibility',
+          'createdBy', 'createdByName', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'year', 'month', 'department', 'indicator', 'priorityOrder',
+          'infectedCount', 'denominatorCount', 'denominatorUnit',
+          'rateValue', 'rateUnit', 'targetMax', 'note', 'visibility',
+          'createdBy', 'createdByName', 'createdAt', 'updatedAt'
+        ])
+        && data.year is int && data.year >= 2020 && data.year <= 2100
+        && data.month is int && data.month >= 1 && data.month <= 12
+        && isValidDepartment(data.department)
+        && isValidIndicator(data.indicator)
+        && data.priorityOrder is int && data.priorityOrder >= 1 && data.priorityOrder <= 7
+        && data.infectedCount is number && data.infectedCount >= 0 && data.infectedCount <= 10000
+        && data.denominatorCount is number && data.denominatorCount >= 0 && data.denominatorCount <= 1000000
+        && data.denominatorUnit is string && data.denominatorUnit.size() >= 1 && data.denominatorUnit.size() <= 50
+        && data.rateValue is number && data.rateValue >= 0 && data.rateValue <= 100000
+        && data.rateUnit is string && data.rateUnit.size() >= 1 && data.rateUnit.size() <= 40
+        && data.targetMax is number && data.targetMax >= 0 && data.targetMax <= 100000
+        && data.note is string && data.note.size() <= 500
+        && data.visibility == 'dashboard'
+        && isValidId(data.createdBy)
+        && data.createdByName is string && data.createdByName.size() >= 1 && data.createdByName.size() <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInfectionCase(data) {
+      return data.keys().hasAll([
+          'department', 'indicator', 'patientCode', 'pathogen',
+          'detectedDate', 'treatmentDate', 'year', 'month', 'clinicalNote',
+          'ipcStatus', 'ipcCriteriaNote', 'verifiedBy', 'verifiedByName', 'verifiedAt',
+          'visibility', 'createdBy', 'createdByName', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'department', 'indicator', 'patientCode', 'pathogen',
+          'detectedDate', 'treatmentDate', 'year', 'month', 'clinicalNote',
+          'ipcStatus', 'ipcCriteriaNote', 'verifiedBy', 'verifiedByName', 'verifiedAt',
+          'visibility', 'createdBy', 'createdByName', 'createdAt', 'updatedAt'
+        ])
+        && isValidDepartment(data.department)
+        && isValidIndicator(data.indicator)
+        && data.patientCode is string && data.patientCode.size() >= 1 && data.patientCode.size() <= 40
+        && data.pathogen is string && data.pathogen.size() >= 1 && data.pathogen.size() <= 120
+        && data.detectedDate is string && data.detectedDate.size() == 10 && data.detectedDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.treatmentDate is string && data.treatmentDate.size() == 10 && data.treatmentDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.year is int && data.year >= 2020 && data.year <= 2100
+        && data.month is int && data.month >= 1 && data.month <= 12
+        && data.clinicalNote is string && data.clinicalNote.size() <= 600
+        && data.ipcStatus in ['pending', 'confirmed', 'ruled_out']
+        && data.ipcCriteriaNote is string && data.ipcCriteriaNote.size() <= 500
+        && data.verifiedBy is string && data.verifiedBy.size() <= 128
+        && data.verifiedByName is string && data.verifiedByName.size() <= 100
+        && data.verifiedAt is string && data.verifiedAt.size() <= 40
+        && data.visibility == 'dashboard'
+        && isValidId(data.createdBy)
+        && data.createdByName is string && data.createdByName.size() >= 1 && data.createdByName.size() <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHandHygiene(data) {
+      return data.keys().hasAll([
+          'department', 'year', 'month', 'staffRole', 'staffName',
+          'momentsObserved', 'momentsPassed', 'moment1', 'moment2', 'moment3', 'moment4', 'moment5',
+          'stepsPassedCount', 'step1', 'step2', 'step3', 'step4', 'step5', 'step6', 'step7',
+          'compliancePercent', 'note', 'visibility',
+          'createdBy', 'createdByName', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'department', 'year', 'month', 'staffRole', 'staffName',
+          'momentsObserved', 'momentsPassed', 'moment1', 'moment2', 'moment3', 'moment4', 'moment5',
+          'stepsPassedCount', 'step1', 'step2', 'step3', 'step4', 'step5', 'step6', 'step7',
+          'compliancePercent', 'note', 'visibility',
+          'createdBy', 'createdByName', 'createdAt', 'updatedAt'
+        ])
+        && isValidDepartment(data.department)
+        && data.year is int && data.year >= 2020 && data.year <= 2100
+        && data.month is int && data.month >= 1 && data.month <= 12
+        && data.staffRole in ['พยาบาลวิชาชีพ', 'ผู้ช่วยพยาบาล', 'พนักงานช่วยเหลือผู้ป่วย']
+        && data.staffName is string && data.staffName.size() >= 1 && data.staffName.size() <= 100
+        && data.momentsObserved is int && data.momentsObserved >= 1 && data.momentsObserved <= 5
+        && data.momentsPassed is int && data.momentsPassed >= 0 && data.momentsPassed <= 5
+        && data.moment1 is bool && data.moment2 is bool && data.moment3 is bool && data.moment4 is bool && data.moment5 is bool
+        && data.stepsPassedCount is int && data.stepsPassedCount >= 0 && data.stepsPassedCount <= 7
+        && data.step1 is bool && data.step2 is bool && data.step3 is bool && data.step4 is bool && data.step5 is bool && data.step6 is bool && data.step7 is bool
+        && data.compliancePercent is number && data.compliancePercent >= 0 && data.compliancePercent <= 100
+        && data.note is string && data.note.size() <= 400
+        && data.visibility == 'dashboard'
+        && isValidId(data.createdBy)
+        && data.createdByName is string && data.createdByName.size() >= 1 && data.createdByName.size() <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTrainingVideo(data) {
+      return data.keys().hasAll([
+          'title', 'description', 'category', 'department',
+          'videoUrl', 'fileName', 'fileSizeBytes', 'mimeType',
+          'visibility', 'createdBy', 'createdByName', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'description', 'category', 'department',
+          'videoUrl', 'fileName', 'fileSizeBytes', 'mimeType',
+          'visibility', 'createdBy', 'createdByName', 'createdAt'
+        ])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 150
+        && data.description is string && data.description.size() <= 500
+        && data.category in ['5 Moment การล้างมือ', 'การล้างมือ 7 ขั้นตอน', 'ป้องกันการแพร่กระจายเชื้อ', 'แนวทางปฏิบัติ ICWN/ICN']
+        && data.department is string && data.department.size() >= 1 && data.department.size() <= 50
+        && data.videoUrl is string && data.videoUrl.size() >= 1 && data.videoUrl.size() <= 300
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 200
+        && data.fileSizeBytes is number && data.fileSizeBytes >= 1 && data.fileSizeBytes <= 500000000
+        && data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 60
+        && data.visibility == 'dashboard'
+        && isValidId(data.createdBy)
+        && data.createdByName is string && data.createdByName.size() >= 1 && data.createdByName.size() <= 100
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isICN());
+      allow list: if isICN() && resource.data.role in ['public', 'icwn', 'icn'];
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUser(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (incoming().role == 'public' || (isBootstrappedICN() && incoming().role == 'icn'));
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUser(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isOwner(userId) && incoming().role == existing().role && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'department', 'staffPosition', 'updatedAt']))
+          ||
+          (isICN() && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'department', 'staffPosition', 'updatedAt']))
+        );
+      allow delete: if isICN() && isValidId(userId);
+    }
+
+    match /kpiRecords/{recordId} {
+      allow get: if isValidId(recordId) && existing().visibility == 'dashboard';
+      allow list: if existing().visibility == 'dashboard';
+      allow create: if isICWNorICN()
+        && isValidId(recordId)
+        && isValidKpiRecord(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isICWNorICN()
+        && isValidId(recordId)
+        && isValidKpiRecord(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().year == existing().year
+        && incoming().month == existing().month
+        && incoming().department == existing().department
+        && incoming().indicator == existing().indicator
+        && incoming().priorityOrder == existing().priorityOrder
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'infectedCount', 'denominatorCount', 'denominatorUnit',
+          'rateValue', 'rateUnit', 'targetMax', 'note', 'updatedAt'
+        ]);
+      allow delete: if isICN() && isValidId(recordId);
+    }
+
+    match /infectionCases/{caseId} {
+      allow get: if isValidId(caseId) && existing().visibility == 'dashboard';
+      allow list: if existing().visibility == 'dashboard';
+      allow create: if isICWNorICN()
+        && isValidId(caseId)
+        && isValidInfectionCase(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (incoming().ipcStatus == 'pending' || isICN());
+      allow update: if isICWNorICN()
+        && isValidId(caseId)
+        && isValidInfectionCase(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isICN() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'department', 'indicator', 'patientCode', 'pathogen',
+            'detectedDate', 'treatmentDate', 'year', 'month', 'clinicalNote',
+            'ipcStatus', 'ipcCriteriaNote', 'verifiedBy', 'verifiedByName', 'verifiedAt', 'updatedAt'
+          ]))
+          ||
+          (existing().ipcStatus == 'pending'
+            && incoming().ipcStatus == 'pending'
+            && incoming().verifiedBy == existing().verifiedBy
+            && incoming().verifiedByName == existing().verifiedByName
+            && incoming().verifiedAt == existing().verifiedAt
+            && incoming().ipcCriteriaNote == existing().ipcCriteriaNote
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'department', 'indicator', 'patientCode', 'pathogen',
+              'detectedDate', 'treatmentDate', 'year', 'month', 'clinicalNote', 'updatedAt'
+            ]))
+        );
+      allow delete: if isICN() && isValidId(caseId);
+    }
+
+    match /handHygieneAssessments/{assessmentId} {
+      allow get: if isValidId(assessmentId) && existing().visibility == 'dashboard';
+      allow list: if existing().visibility == 'dashboard';
+      allow create: if isICWNorICN()
+        && isValidId(assessmentId)
+        && isValidHandHygiene(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isICWNorICN()
+        && isValidId(assessmentId)
+        && isValidHandHygiene(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'department', 'year', 'month', 'staffRole', 'staffName',
+          'momentsObserved', 'momentsPassed', 'moment1', 'moment2', 'moment3', 'moment4', 'moment5',
+          'stepsPassedCount', 'step1', 'step2', 'step3', 'step4', 'step5', 'step6', 'step7',
+          'compliancePercent', 'note', 'updatedAt'
+        ]);
+      allow delete: if isICN() && isValidId(assessmentId);
+    }
+
+    match /trainingVideos/{videoId} {
+      allow get: if isValidId(videoId) && existing().visibility == 'dashboard';
+      allow list: if existing().visibility == 'dashboard';
+      allow create: if isICWNorICN()
+        && isValidId(videoId)
+        && isValidTrainingVideo(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isICN()
+        && isValidId(videoId)
+        && isValidTrainingVideo(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'category', 'department']);
+      allow delete: if isValidId(videoId) && (isICN() || (isICWNorICN() && existing().createdBy == request.auth.uid));
+    }
+
+    match /test/connection {
+      allow get: if true;
+    }
+  }
+}
